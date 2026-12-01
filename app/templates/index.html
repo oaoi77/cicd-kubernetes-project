@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>To-Do List</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 40px 16px;
+      font-family: "Segoe UI", system-ui, sans-serif; color: #1f2937;
+      background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%);
+    }
+    .container { max-width: 760px; margin: 0 auto; }
+    header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 32px; }
+    .version { font-size: 13px; background: #e0e7ff; color: #4338ca;
+               padding: 2px 10px; border-radius: 999px; }
+
+    /* Add-task card */
+    .add-card { background: #fff; border-radius: 14px; padding: 16px;
+                box-shadow: 0 4px 16px rgba(0,0,0,.06); display: flex; gap: 10px; flex-wrap: wrap; }
+    .add-card input { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; }
+    .add-card input[type=text] { flex: 1; min-width: 200px; }
+    .add-card textarea { width: 100%; order: 3; padding: 10px 12px; border: 1px solid #d1d5db;
+                         border-radius: 8px; font: inherit; font-size: 14px; resize: vertical; min-height: 44px; }
+    .add-card button { order: 4; }
+    .add-card button { background: #4f46e5; color: #fff; border: 0; border-radius: 8px;
+                       padding: 10px 20px; font-size: 15px; cursor: pointer; }
+    .add-card button:hover { background: #4338ca; }
+
+    /* Summary counters */
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 20px 0; }
+    .stat { background: #fff; border-radius: 12px; padding: 12px 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.05); border-top: 4px solid; }
+    .stat b { display: block; font-size: 26px; }
+    .stat span { font-size: 13px; color: #6b7280; }
+
+    /* Sections and task cards */
+    section { margin-top: 24px; }
+    section h2 { font-size: 17px; margin: 0 0 10px; }
+    .task { background: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;
+            display: flex; align-items: center; gap: 12px; border-left: 5px solid;
+            box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+    .task .info { flex: 1; }
+    .task .title { font-weight: 600; }
+    .task .info { cursor: pointer; }
+    .task .note { display: none; font-size: 13px; color: #4b5563; margin-top: 6px; padding: 8px 10px;
+                  background: #f9fafb; border-radius: 6px; white-space: pre-wrap; }
+    .task.open .note { display: block; }
+    .task .hint { font-size: 11px; color: #6366f1; margin-left: 6px; font-weight: 400; }
+    .task .dates { font-size: 12px; color: #6b7280; margin-top: 2px; }
+    .task button { border: 1px solid #d1d5db; background: #fff; border-radius: 6px;
+                   padding: 6px 10px; cursor: pointer; font-size: 13px; }
+    .task button:hover { background: #f3f4f6; }
+    .task button.del { color: #dc2626; border-color: #fecaca; }
+    .empty { color: #9ca3af; font-size: 14px; font-style: italic; }
+
+    .in_progress { border-color: #3b82f6; } .in_progress h2 { color: #2563eb; }
+    .overdue     { border-color: #ef4444; } .overdue h2     { color: #dc2626; }
+    .done        { border-color: #22c55e; } .done h2        { color: #16a34a; }
+    .task.done .title { text-decoration: line-through; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📝 To-Do List</h1>
+      <span class="version" id="ver"></span>
+    </header>
+
+    <form class="add-card" onsubmit="addTask(event)">
+      <input type="text" id="title" placeholder="What do you need to do?" required>
+      <input type="date" id="deadline" title="Deadline">
+      <textarea id="note" placeholder="Note (optional)"></textarea>
+      <button>+ Add task</button>
+    </form>
+
+    <div class="stats">
+      <div class="stat in_progress"><b id="c-in_progress">0</b><span>In progress</span></div>
+      <div class="stat overdue"><b id="c-overdue">0</b><span>Overdue</span></div>
+      <div class="stat done"><b id="c-done">0</b><span>Completed</span></div>
+    </div>
+
+    <section class="in_progress"><h2>⏳ In progress</h2><div id="in_progress"></div></section>
+    <section class="overdue"><h2>⚠️ Overdue</h2><div id="overdue"></div></section>
+    <section class="done"><h2>✅ Completed</h2><div id="done"></div></section>
+  </div>
+
+  <script>
+    const sections = ["in_progress", "overdue", "done"];
+
+    // Show app version next to the title
+    fetch("/version").then(r => r.json()).then(d => ver.textContent = d.version);
+
+    // Build one task card
+    function card(t) {
+      const div = document.createElement("div");
+      div.className = "task " + t.status;
+
+      const info = document.createElement("div");
+      info.className = "info";
+      const title = document.createElement("div");
+      title.className = "title";
+      title.textContent = t.title;              // textContent avoids HTML injection
+      const dates = document.createElement("div");
+      dates.className = "dates";
+      dates.textContent = "Created " + t.created + "  ·  Deadline " + (t.deadline || "none");
+      info.append(title);
+      // Note is hidden; click the task to show / hide it
+      const hint = document.createElement("span");
+      hint.className = "hint";
+      hint.textContent = t.note ? "🗒 note" : "";
+      title.append(hint);
+      const note = document.createElement("div");
+      note.className = "note";
+      note.textContent = t.note || "No note";
+      info.append(note);
+      info.onclick = () => div.classList.toggle("open");
+      info.append(dates);
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.textContent = t.done ? "↩ Undo" : "✓ Done";
+      toggleBtn.onclick = () => toggle(t.id, !t.done);
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "del";
+      delBtn.textContent = "Delete";
+      delBtn.onclick = () => del(t.id);
+
+      div.append(info, toggleBtn, delBtn);
+      return div;
+    }
+
+    // Load all tasks, sort them into sections and update counters
+    async function load() {
+      const tasks = await (await fetch("/tasks")).json();
+      sections.forEach(s => {
+        const box = document.getElementById(s);
+        const items = tasks.filter(t => t.status === s);
+        box.innerHTML = items.length ? "" : '<p class="empty">No tasks</p>';
+        items.forEach(t => box.appendChild(card(t)));
+        document.getElementById("c-" + s).textContent = items.length;
+      });
+    }
+
+    // Create a new task
+    async function addTask(e) {
+      e.preventDefault();
+      await fetch("/tasks", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ title: title.value, deadline: deadline.value, note: note.value })
+      });
+      title.value = ""; deadline.value = ""; note.value = "";
+      load();
+    }
+
+    // Mark task as done / not done
+    async function toggle(id, done) {
+      await fetch(`/tasks/${id}`, {
+        method: "PUT", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ done })
+      });
+      load();
+    }
+
+    // Delete a task
+    async function del(id) {
+      await fetch(`/tasks/${id}`, { method: "DELETE" });
+      load();
+    }
+
+    load();
+  </script>
+</body>
+</html>
