@@ -12,6 +12,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Apply OS security updates (fixes vulnerabilities found by Trivy)
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 # Install dependencies first (cached layer when only code changes)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
