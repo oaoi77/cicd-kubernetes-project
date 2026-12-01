@@ -1,13 +1,19 @@
 # Trusted, small official Python base image
 FROM python:3.12-slim
 
+# Version is passed in at build time (docker build --build-arg APP_VERSION=...)
+ARG APP_VERSION=v1.0.0
+
 # Python settings: no .pyc files, unbuffered logs
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=5000 \
-    APP_VERSION=v1.0.0
+    APP_VERSION=${APP_VERSION}
 
 WORKDIR /app
+
+# Apply OS security updates (fixes vulnerabilities found by Trivy)
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 # Install dependencies first (cached layer when only code changes)
 COPY requirements.txt .

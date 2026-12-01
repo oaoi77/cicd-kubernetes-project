@@ -32,3 +32,19 @@ Open http://localhost:5000
 ```bash
 pytest -v
 ```
+## 2. Docker containerization
+
+### Build and Run app with Docker
+```bash
+docker build -t todo-app:v1.0.0 .
+docker run -d -p 5000:5000 --name todo todo-app:v1.0.0
+```
+
+To verify that the app is running and show status healthy
+```
+docker ps            
+# STATUS should show (healthy) after ~30s
+```
+
+
+
