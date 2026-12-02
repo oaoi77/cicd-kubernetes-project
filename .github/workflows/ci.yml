@@ -83,3 +83,50 @@ jobs:
             -t $IMAGE:sha-${GITHUB_SHA::7} \
             -t $IMAGE:latest .
           docker push --all-tags $IMAGE
+
+ # ---------- Job 4: deploy to local Kubernetes (self-hosted runner) ----------
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Runs on our own machine (WSL), which can reach the local cluster
+    runs-on: self-hosted
+    env:
+      NAMESPACE: todo
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Read version
+        run: echo "VERSION=$(cat VERSION)" >> "$GITHUB_ENV"
+
+      - name: Set image version in manifest
+        # Point the Deployment at the image that was just published
+        run: sed -i "s|image: .*todo-app:.*|image: $IMAGE:$VERSION|" k8s/deployment.yaml
+
+      - name: Apply Kubernetes configuration
+        run: |
+          kubectl config use-context docker-desktop
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/
+
+      - name: Wait for rollout
+        run: kubectl rollout status deployment/todo-app -n $NAMESPACE --timeout=120s
+
+      - name: Verify application
+        run: |
+          curl -fsS http://localhost:30080/health
+          DEPLOYED=$(curl -fsS http://localhost:30080/version)
+          echo "Deployed: $DEPLOYED"
+          echo "$DEPLOYED" | grep -q "$VERSION"
+
+      - name: Report success
+        if: success()
+        run: echo "::notice::Deployment of $IMAGE:$VERSION succeeded"
+
+      - name: Roll back and report failure
+        if: failure()
+        run: |
+          echo "::error::Deployment of $IMAGE:$VERSION failed, rolling back"
+          kubectl rollout undo deployment/todo-app -n $NAMESPACE
+          kubectl rollout status deployment/todo-app -n $NAMESPACE --timeout=120s
+
