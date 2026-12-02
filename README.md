@@ -46,5 +46,15 @@ docker ps
 # STATUS should show (healthy) after ~30s
 ```
 
+## Deploy to Kubernetes
+Kubernetes manifests in `k8s/` including: Namespace, ConfigMap, Secret, Deployment with 2 replicas, probes, resouces and RollingUpdate, NodePort Service.
 
+```bash
+kubectl config use-context docker-desktop
+kubectl apply -f k8s/namespace.yaml
+kubectl apply -f k8s/
+kubectl get all -n todo
+```
 
+To access to the web app, type the address:
+http://localhost:30080 

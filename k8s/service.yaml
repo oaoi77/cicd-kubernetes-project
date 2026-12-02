@@ -1,0 +1,16 @@
+# Exposes the pods on localhost:30080 (NodePort)
+# gateway to pod (define with pod connected to)
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-service
+  namespace: todo
+spec:
+  # outside
+  type: NodePort
+  selector:
+    app: todo-app
+  ports:
+    - port: 80 #service
+      targetPort: 5000
+      nodePort: 30080 #access from outside
