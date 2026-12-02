@@ -125,6 +125,11 @@ kubectl get all -n todo
 kubectl rollout status deployment/todo-app -n todo
 ```
 
+Note: k8s/deployment.yaml in Git keeps the initial image tag (v1.0.0).
+The pipeline sets the real version from the VERSION file at deploy time.
+To deploy the current version manually, run this before kubectl apply:
+sed -i "s|image: .*todo-app:.*|image: ghcr.io/oaoi77/todo-app:$(cat VERSION)|" k8s/deployment.yaml
+
 To access the web app, open: http://localhost:30080
 
 Manual rollback:
@@ -176,10 +181,14 @@ The runner then shows as **Idle** under Settings → Actions → Runners.
 
 ## 5. Releases
 
-Check http://localhost:30080/version shows the new version
-
 | Version | Changes |
 |---|---|
 | `v1.0.0` | First release: to-do app, Docker image, CI pipeline, Kubernetes deployment |
 | `v1.1.0` | New features: edit tasks, priority levels, calendar view |
 | `v1.2.0` | Bug fix (issue #17): invalid deadline formats are now rejected with `400` |
+
+After each release, http://localhost:30080/version shows the new version.
+
+## 6. Evidence
+Screenshots, logs and links to successful and failed workflow runs are in
+[`docs/evidence/`](docs/evidence/).
