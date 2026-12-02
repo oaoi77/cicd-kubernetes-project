@@ -1,0 +1,6 @@
+#Separate namespace for the to-do app
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: todo
