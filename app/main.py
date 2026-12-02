@@ -13,6 +13,16 @@ next_id = 1
 PRIORITIES = ("low", "medium", "high")
 
 
+# v1.2.0 bug fix: accept only empty or a real YYYY-MM-DD date as deadline
+def valid_deadline(value):
+    if not value:
+        return True
+    try:
+        return date.fromisoformat(value).isoformat() == value
+    except (TypeError, ValueError):
+        return False
+
+
 # Add a computed "status": done, overdue, or in_progress
 def with_status(task):
     t = dict(task)
@@ -60,6 +70,8 @@ def create_task():
     data = request.get_json(silent=True) or {}
     if not data.get("title"):
         return jsonify(error="title is required"), 400
+    if not valid_deadline(data.get("deadline")):
+        return jsonify(error="deadline must be a date in YYYY-MM-DD format"), 400
     priority = data.get("priority", "medium")
     if priority not in PRIORITIES:
         return jsonify(error="priority must be low, medium or high"), 400
@@ -97,6 +109,8 @@ def edit_task(task_id):
         return jsonify(error="title cannot be empty"), 400
     if "priority" in data and data["priority"] not in PRIORITIES:
         return jsonify(error="priority must be low, medium or high"), 400
+    if "deadline" in data and not valid_deadline(data["deadline"]):
+        return jsonify(error="deadline must be a date in YYYY-MM-DD format"), 400
     for field in ("title", "deadline", "note", "priority"):
         if field in data:
             tasks[task_id][field] = data[field] or (None if field == "deadline" else "")

@@ -76,3 +76,13 @@ def test_task_priority():
     r = c.patch(f"/tasks/{task['id']}", json={"priority": "low"})
     assert r.json["priority"] == "low"
     assert c.post("/tasks", json={"title": "X", "priority": "urgent"}).status_code == 400
+
+
+# v1.2.0 bug fix: invalid deadline formats are rejected on create and edit
+def test_invalid_deadline_rejected():
+    c = client()
+    for bad in ["31/12/2026", "abc", "2026-13-01", "2026-2-3"]:
+        assert c.post("/tasks", json={"title": "T", "deadline": bad}).status_code == 400
+    task = c.post("/tasks", json={"title": "T", "deadline": "2099-12-31"}).json
+    assert c.patch(f"/tasks/{task['id']}", json={"deadline": "12/31/2099"}).status_code == 400
+    assert c.patch(f"/tasks/{task['id']}", json={"deadline": ""}).json["deadline"] is None
