@@ -45,3 +45,34 @@ def test_mark_done():
 def test_task_note():
     r = client().post("/tasks", json={"title": "Report", "note": "Write findings"})
     assert r.json["note"] == "Write findings"
+
+
+# v1.1.0: edit a task's title, deadline and note
+def test_edit_task():
+    c = client()
+    task = c.post("/tasks", json={"title": "Old title"}).json
+    r = c.patch(f"/tasks/{task['id']}", json={
+        "title": "New title", "deadline": "2099-01-01", "note": "updated"})
+    assert r.status_code == 200
+    assert r.json["title"] == "New title"
+    assert r.json["deadline"] == "2099-01-01"
+    assert r.json["note"] == "updated"
+
+
+# v1.1.0: editing a missing task returns 404, empty title returns 400
+def test_edit_task_errors():
+    c = client()
+    assert c.patch("/tasks/999", json={"title": "x"}).status_code == 404
+    task = c.post("/tasks", json={"title": "A"}).json
+    assert c.patch(f"/tasks/{task['id']}", json={"title": ""}).status_code == 400
+
+
+# v1.1.0: priority defaults to medium, can be set and edited, invalid value rejected
+def test_task_priority():
+    c = client()
+    assert c.post("/tasks", json={"title": "Default"}).json["priority"] == "medium"
+    task = c.post("/tasks", json={"title": "Urgent", "priority": "high"}).json
+    assert task["priority"] == "high"
+    r = c.patch(f"/tasks/{task['id']}", json={"priority": "low"})
+    assert r.json["priority"] == "low"
+    assert c.post("/tasks", json={"title": "X", "priority": "urgent"}).status_code == 400

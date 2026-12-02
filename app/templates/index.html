@@ -22,6 +22,7 @@
                 box-shadow: 0 4px 16px rgba(0,0,0,.06); display: flex; gap: 10px; flex-wrap: wrap; }
     .add-card input { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; }
     .add-card input[type=text] { flex: 1; min-width: 200px; }
+    .add-card select { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; }
     .add-card textarea { width: 100%; order: 3; padding: 10px 12px; border: 1px solid #d1d5db;
                          border-radius: 8px; font: inherit; font-size: 14px; resize: vertical; min-height: 44px; }
     .add-card button { order: 4; }
@@ -54,7 +55,35 @@
                    padding: 6px 10px; cursor: pointer; font-size: 13px; }
     .task button:hover { background: #f3f4f6; }
     .task button.del { color: #dc2626; border-color: #fecaca; }
+    .prio { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 12px; border-radius: 999px; margin-left: 8px; }
+    .prio.high   { background: #fee2e2; color: #b91c1c; }
+    .prio.medium { background: #fde68a; color: #78350f; }
+    .prio.low    { background: #e5e7eb; color: #374151; }
     .empty { color: #9ca3af; font-size: 14px; font-style: italic; }
+
+    /* Deadline calendar (v1.1.0) */
+    .calendar { background: #fff; border-radius: 14px; padding: 16px; margin-top: 24px;
+                box-shadow: 0 4px 16px rgba(0,0,0,.06); }
+    .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .cal-head h2 { margin: 0; font-size: 17px; }
+    .cal-head button { border: 1px solid #d1d5db; background: #fff; border-radius: 6px;
+                       padding: 4px 10px; cursor: pointer; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-dow { font-size: 12px; color: #6b7280; text-align: center; font-weight: 600; }
+    .cal-day { min-height: 70px; border: 1px solid #f3f4f6; border-radius: 8px; padding: 4px;
+               font-size: 12px; background: #fafafa; overflow: hidden; }
+    .cal-day.empty-cell { background: transparent; border: 0; }
+    .cal-day.today { border: 2px solid #4f46e5; background: #eef2ff; }
+    .cal-day .num { font-weight: 600; color: #374151; display: flex; justify-content: space-between; }
+    .cal-count { background: #4f46e5; color: #fff; border-radius: 999px; font-size: 10px;
+                 min-width: 18px; text-align: center; padding: 0 5px; }
+    .cal-total { font-size: 13px; color: #6b7280; font-weight: 400; }
+    .cal-item { display: block; margin-top: 2px; padding: 1px 6px; border-radius: 999px;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+    .cal-item.high   { background: #fee2e2; color: #b91c1c; }
+    .cal-item.medium { background: #fde68a; color: #78350f; }
+    .cal-item.low    { background: #e5e7eb; color: #374151; }
+    .cal-item.is-done { text-decoration: line-through; opacity: .6; }
 
     .in_progress { border-color: #3b82f6; } .in_progress h2 { color: #2563eb; }
     .overdue     { border-color: #ef4444; } .overdue h2     { color: #dc2626; }
@@ -72,9 +101,23 @@
     <form class="add-card" onsubmit="addTask(event)">
       <input type="text" id="title" placeholder="What do you need to do?" required>
       <input type="date" id="deadline" title="Deadline">
+      <select id="priority" title="Priority">
+        <option value="high">High</option>
+        <option value="medium" selected>Medium</option>
+        <option value="low">Low</option>
+      </select>
       <textarea id="note" placeholder="Note (optional)"></textarea>
       <button>+ Add task</button>
     </form>
+
+    <div class="calendar">
+      <div class="cal-head">
+        <button onclick="moveMonth(-1)">‹</button>
+        <h2 id="cal-title">📅 Deadlines</h2>
+        <button onclick="moveMonth(1)">›</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
 
     <div class="stats">
       <div class="stat in_progress"><b id="c-in_progress">0</b><span>In progress</span></div>
@@ -89,6 +132,7 @@
 
   <script>
     const sections = ["in_progress", "overdue", "done"];
+    const PRIO_ORDER = { high: 0, medium: 1, low: 2 };
 
     // Show app version next to the title
     fetch("/version").then(r => r.json()).then(d => ver.textContent = d.version);
@@ -103,6 +147,11 @@
       const title = document.createElement("div");
       title.className = "title";
       title.textContent = t.title;              // textContent avoids HTML injection
+      const prio = document.createElement("span");
+      prio.className = "prio " + t.priority;
+      prio.textContent = t.priority.charAt(0).toUpperCase() + t.priority.slice(1);
+      prio.title = "Priority";
+      title.append(prio);
       const dates = document.createElement("div");
       dates.className = "dates";
       dates.textContent = "Created " + t.created + "  ·  Deadline " + (t.deadline || "none");
@@ -123,25 +172,89 @@
       toggleBtn.textContent = t.done ? "↩ Undo" : "✓ Done";
       toggleBtn.onclick = () => toggle(t.id, !t.done);
 
+      const editBtn = document.createElement("button");
+      editBtn.textContent = "✏ Edit";
+      editBtn.onclick = () => edit(t);
+
       const delBtn = document.createElement("button");
       delBtn.className = "del";
       delBtn.textContent = "Delete";
       delBtn.onclick = () => del(t.id);
 
-      div.append(info, toggleBtn, delBtn);
+      div.append(info, toggleBtn, editBtn, delBtn);
       return div;
     }
 
     // Load all tasks, sort them into sections and update counters
     async function load() {
       const tasks = await (await fetch("/tasks")).json();
+      lastTasks = tasks;
+      renderCalendar();
       sections.forEach(s => {
         const box = document.getElementById(s);
-        const items = tasks.filter(t => t.status === s);
+        const items = tasks.filter(t => t.status === s)
+          .sort((a, b) => PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority]);
         box.innerHTML = items.length ? "" : '<p class="empty">No tasks</p>';
         items.forEach(t => box.appendChild(card(t)));
         document.getElementById("c-" + s).textContent = items.length;
       });
+    }
+
+    // Deadline calendar: one month grid, tasks placed on their deadline day
+    let calMonth = new Date(); calMonth.setDate(1);
+    let lastTasks = [];
+
+    function moveMonth(step) {
+      calMonth.setMonth(calMonth.getMonth() + step);
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById("cal-grid");
+      const y = calMonth.getFullYear(), m = calMonth.getMonth();
+      const prefix = `${y}-${String(m + 1).padStart(2, "0")}-`;
+      const monthCount = lastTasks.filter(t => t.deadline && t.deadline.startsWith(prefix)).length;
+      const titleEl = document.getElementById("cal-title");
+      titleEl.textContent = "📅 Deadlines · " +
+        calMonth.toLocaleString("en", { month: "long", year: "numeric" }) + " ";
+      const total = document.createElement("span");
+      total.className = "cal-total";
+      total.textContent = `(${monthCount} this month)`;
+      titleEl.append(total);
+      grid.innerHTML = "";
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(d => {
+        const h = document.createElement("div");
+        h.className = "cal-dow"; h.textContent = d; grid.append(h);
+      });
+      const offset = (new Date(y, m, 1).getDay() + 6) % 7;   // Monday first
+      for (let i = 0; i < offset; i++) {
+        const e = document.createElement("div"); e.className = "cal-day empty-cell"; grid.append(e);
+      }
+      const days = new Date(y, m + 1, 0).getDate();
+      const todayStr = new Date().toISOString().slice(0, 10);
+      for (let d = 1; d <= days; d++) {
+        const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const cell = document.createElement("div");
+        cell.className = "cal-day" + (iso === todayStr ? " today" : "");
+        const num = document.createElement("div");
+        num.className = "num"; num.textContent = d; cell.append(num);
+        const dayTasks = lastTasks.filter(t => t.deadline === iso);
+        if (dayTasks.length) {
+          const count = document.createElement("span");
+          count.className = "cal-count"; count.textContent = dayTasks.length;
+          count.title = dayTasks.length + " deadline(s)";
+          num.append(count);
+        }
+        dayTasks
+          .sort((a, b) => PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority])
+          .forEach(t => {
+            const item = document.createElement("span");
+            item.className = "cal-item " + t.priority + (t.done ? " is-done" : "");
+            item.textContent = t.title; item.title = t.title;
+            cell.append(item);
+          });
+        grid.append(cell);
+      }
     }
 
     // Create a new task
@@ -149,9 +262,10 @@
       e.preventDefault();
       await fetch("/tasks", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ title: title.value, deadline: deadline.value, note: note.value })
+        body: JSON.stringify({ title: title.value, deadline: deadline.value,
+                               note: note.value, priority: priority.value })
       });
-      title.value = ""; deadline.value = ""; note.value = "";
+      title.value = ""; deadline.value = ""; note.value = ""; priority.value = "medium";
       load();
     }
 
@@ -161,6 +275,23 @@
         method: "PUT", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({ done })
       });
+      load();
+    }
+
+    // Edit a task (v1.1.0) with simple prompts; Cancel keeps the old value
+    async function edit(t) {
+      const newTitle = prompt("Title:", t.title);
+      if (newTitle === null) return;
+      const newDeadline = prompt("Deadline (YYYY-MM-DD, empty = none):", t.deadline || "");
+      if (newDeadline === null) return;
+      const newPriority = prompt("Priority (low / medium / high):", t.priority);
+      if (newPriority === null) return;
+      const res = await fetch(`/tasks/${t.id}`, {
+        method: "PATCH", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ title: newTitle, deadline: newDeadline,
+                               priority: newPriority.trim().toLowerCase() })
+      });
+      if (!res.ok) alert((await res.json()).error);
       load();
     }
 
