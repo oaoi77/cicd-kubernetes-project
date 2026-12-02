@@ -117,9 +117,13 @@ jobs:
       - name: Verify application
         run: |
           curl -fsS http://localhost:30080/health
-          DEPLOYED=$(curl -fsS http://localhost:30080/version)
-          echo "Deployed: $DEPLOYED"
-          echo "$DEPLOYED" | grep -q "$VERSION"
+          for i in $(seq 1 10); do
+            DEPLOYED=$(curl -fsS http://localhost:30080/version)
+            echo "Try $i: $DEPLOYED"
+            if echo "$DEPLOYED" | grep -q "$VERSION"; then exit 0; fi
+            sleep 3
+          done
+          exit 1
 
       - name: Report success
         if: success()
