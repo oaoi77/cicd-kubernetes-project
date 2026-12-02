@@ -101,7 +101,9 @@ jobs:
 
       - name: Set image version in manifest
         # Point the Deployment at the image that was just published
-        run: sed -i "s|image: .*todo-app:.*|image: $IMAGE:$VERSION|" k8s/deployment.yaml
+        run: |
+          sed -i "s|image: .*todo-app:.*|image: $IMAGE:$VERSION|" k8s/deployment.yaml
+          grep "image:" k8s/deployment.yaml
 
       - name: Apply Kubernetes configuration
         run: |
