@@ -9,6 +9,9 @@ app = Flask(__name__)
 tasks = {}
 next_id = 1
 
+# Allowed priority levels (v1.1.0)
+PRIORITIES = ("low", "medium", "high")
+
 
 # Add a computed "status": done, overdue, or in_progress
 def with_status(task):
@@ -57,12 +60,16 @@ def create_task():
     data = request.get_json(silent=True) or {}
     if not data.get("title"):
         return jsonify(error="title is required"), 400
+    priority = data.get("priority", "medium")
+    if priority not in PRIORITIES:
+        return jsonify(error="priority must be low, medium or high"), 400
     task = {
         "id": next_id,
         "title": data["title"],
         "created": date.today().isoformat(),
         "deadline": data.get("deadline") or None,
         "note": data.get("note", ""),
+        "priority": priority,
         "done": False,
     }
     tasks[next_id] = task
@@ -77,6 +84,22 @@ def update_task(task_id):
         return jsonify(error="not found"), 404
     data = request.get_json(silent=True) or {}
     tasks[task_id]["done"] = bool(data.get("done", True))
+    return jsonify(with_status(tasks[task_id]))
+
+
+# Edit a task (v1.1.0). Body may contain any of: title, deadline, note, priority
+@app.patch("/tasks/<int:task_id>")
+def edit_task(task_id):
+    if task_id not in tasks:
+        return jsonify(error="not found"), 404
+    data = request.get_json(silent=True) or {}
+    if "title" in data and not data["title"]:
+        return jsonify(error="title cannot be empty"), 400
+    if "priority" in data and data["priority"] not in PRIORITIES:
+        return jsonify(error="priority must be low, medium or high"), 400
+    for field in ("title", "deadline", "note", "priority"):
+        if field in data:
+            tasks[task_id][field] = data[field] or (None if field == "deadline" else "")
     return jsonify(with_status(tasks[task_id]))
 
 
