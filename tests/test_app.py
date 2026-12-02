@@ -54,7 +54,7 @@ def test_edit_task():
     r = c.patch(f"/tasks/{task['id']}", json={
         "title": "New title", "deadline": "2099-01-01", "note": "updated"})
     assert r.status_code == 200
-    assert r.json["title"] == "New "
+    assert r.json["title"] == "New title"
     assert r.json["deadline"] == "2099-01-01"
     assert r.json["note"] == "updated"
 
